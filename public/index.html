@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InsightReel — Solana data stories</title>
+<meta name="description" content="InsightReel turns live Solana market data into short, shareable explanations: what changed, what it usually signals, and who should care.">
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151d; --panel2:#171b26; --line:#232837; --text:#e9ecf5; --muted:#8d95ab;
+    --go:#3ddc97; --caution:#ffb547; --skip:#ff5c6c; --info:#7aa2ff; --accent:#9b87ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--accent)}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  h1{margin:0;font-size:26px;letter-spacing:-.02em}
+  h1 span{color:var(--accent)}
+  .tag{color:var(--muted);margin:4px 0 0;max-width:640px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#0b0d12;border-color:var(--accent);font-weight:600}
+  .status{color:var(--muted);font-size:13px;margin:10px 0 18px}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .card.pulse{grid-column:1/-1;background:linear-gradient(135deg,#151a2b,#12151d)}
+  .top{display:flex;gap:12px;align-items:center}
+  .av{width:42px;height:42px;border-radius:50%;background:var(--panel2);object-fit:cover;flex:none;display:grid;place-items:center;font-weight:700;color:var(--muted)}
+  .top .t{flex:1;min-width:0}
+  .top .t b{display:block;font-size:18px}
+  .top .t small{color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid;white-space:nowrap}
+  .pill.go{color:var(--go);border-color:var(--go)} .pill.caution{color:var(--caution);border-color:var(--caution)}
+  .pill.skip{color:var(--skip);border-color:var(--skip)} .pill.info{color:var(--info);border-color:var(--info)}
+  .headline{font-size:17px;font-weight:650;line-height:1.35;margin:0}
+  .sec h4{margin:0 0 2px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .sec p{margin:0 0 4px;font-size:14.5px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
+  .chip.risk{color:var(--skip);border-color:#5b2a31} .chip.hype{color:var(--go);border-color:#1f4a3a} .chip.note{color:var(--caution);border-color:#5a4524}
+  .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;font-size:13px}
+  .facts div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:3px}
+  .facts span:first-child{color:var(--muted)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+  .actions button,.actions a{font-size:13px;padding:6px 11px}
+  .actions a{border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--text);background:var(--panel2)}
+  svg.bars{width:100%;height:64px}
+  .err{background:#2a1418;border:1px solid #5b2a31;border-radius:12px;padding:16px}
+  .disclaimer{color:var(--muted);font-size:12.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+  /* story mode */
+  #story{position:fixed;inset:0;background:#05060a;display:none;z-index:50;align-items:center;justify-content:center}
+  #story.on{display:flex}
+  .stage{position:relative;height:min(96vh,calc(96vw*16/9));aspect-ratio:9/16;background:radial-gradient(120% 80% at 50% 0%,#1b1f35,#0a0c14);border:1px solid var(--line);border-radius:22px;padding:6% 7%;display:flex;flex-direction:column;overflow:hidden}
+  .stage .prog{display:flex;gap:4px;margin-bottom:5%}
+  .stage .prog i{flex:1;height:3px;background:#2a2f44;border-radius:2px;overflow:hidden}
+  .stage .prog i b{display:block;height:100%;width:0;background:var(--accent)}
+  .stage .kick{font-size:clamp(11px,1.7vh,16px);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .stage .main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4%}
+  .stage .big{font-size:clamp(26px,5.4vh,52px);font-weight:750;line-height:1.15;margin:0}
+  .stage .body{font-size:clamp(18px,3.3vh,32px);line-height:1.38;color:#dfe4f2}
+  .stage .body.small{font-size:clamp(14px,2.4vh,23px)}
+  .stage .body p{margin:0 0 4%}
+  .stage .pillbig{align-self:flex-start;font-size:clamp(12px,2.2vh,20px);padding:.35em .9em}
+  .stage .foot{margin-top:auto;font-size:clamp(10px,1.5vh,14px);color:var(--muted);display:flex;justify-content:space-between}
+  .stage .stats{display:grid;grid-template-columns:1fr 1fr;gap:2% 6%;font-size:clamp(12px,2vh,19px);margin-top:6%}
+  .stage .stats div{display:flex;justify-content:space-between;border-bottom:1px dashed #2a2f44;padding-bottom:3%}
+  .stage .stats span:first-child{color:var(--muted)}
+  #story .hint{position:absolute;top:10px;right:14px;color:var(--muted);font-size:12px}
+  #story .x{position:absolute;top:8px;left:12px}
+  @media (max-width:520px){.facts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Insight<span>Reel</span></h1>
+      <p class="tag">Live Solana data turned into stories: <b>what changed</b>, <b>what it usually signals</b>, and <b>who should care</b>. Built for creators who need to know what is worth a video.</p>
+    </div>
+    <div class="btns">
+      <button id="refresh">↻ Refresh</button>
+      <button id="play" class="primary">▶ Story mode</button>
+    </div>
+  </header>
+  <div class="status" id="status">Loading live Solana data…</div>
+  <main class="grid" id="grid"></main>
+  <p class="disclaimer">
+    Data by Coingecko API (CoinGecko onchain data for Solana). InsightReel produces content signals from the numbers returned at the moment of loading. It is not investment advice, and nothing here recommends buying or selling anything. Token metadata is unvetted unless a token is GT Verified.
+  </p>
+</div>
+
+<div id="story" aria-hidden="true">
+  <button class="x" id="close">✕ Close</button>
+  <span class="hint">← → to navigate · space to pause · esc to close</span>
+  <div class="stage" id="stage"></div>
+</div>
+
+<script>
+(function(){
+  const $ = (s)=>document.querySelector(s);
+  const esc = (s)=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeImg = (u)=> typeof u==='string' && /^https:\/\//.test(u) ? u : null;
+  let stories = [];
+  const clean = (t)=>{ t=String(t).replace(/^Rule of thumb: /,''); return t.charAt(0).toUpperCase()+t.slice(1); };
+
+  async function load(){
+    $('#status').textContent = 'Loading live Solana data…';
+    try{
+      const r = await fetch('/api/stories');
+      const j = await r.json();
+      if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+      stories = j.stories || [];
+      const t = new Date(j.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      $('#status').innerHTML = esc(stories.length-1 > 0 ? (stories.length-1)+' trending Solana pools analysed' : 'No pools returned')+' · updated '+esc(t)+(j.stale?' (showing last good data)':'')+' · Data by Coingecko API';
+      render();
+    }catch(e){
+      $('#grid').innerHTML = '<div class="err"><b>Could not load data.</b><br>'+esc(e.message)+'<br><small>If you are the developer: check that COINGECKO_API_KEY is set in your Vercel project settings and redeploy.</small></div>';
+      $('#status').textContent = 'Something went wrong.';
+    }
+  }
+
+  function barsSvg(bars){
+    const vals = bars.map(b=>b.v).filter(v=>v!=null);
+    if(!vals.length) return '';
+    const max = Math.max(5, ...vals.map(Math.abs));
+    const w=300,h=64,mid=h/2, bw=46, gap=(w-bw*bars.length)/(bars.length+1);
+    let out='<svg class="bars" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Price change by timeframe">';
+    out+='<line x1="0" x2="'+w+'" y1="'+mid+'" y2="'+mid+'" stroke="#2a2f44"/>';
+    bars.forEach((b,i)=>{
+      const x=gap+i*(bw+gap);
+      if(b.v==null){ out+='<text x="'+(x+bw/2)+'" y="'+(h-2)+'" font-size="9" fill="#8d95ab" text-anchor="middle">'+esc(b.k)+' n/a</text>'; return; }
+      const bh=Math.max(2,Math.abs(b.v)/max*(mid-10));
+      const y=b.v>=0?mid-bh:mid;
+      out+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" fill="'+(b.v>=0?'#3ddc97':'#ff5c6c')+'"/>';
+      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?y-2:y+bh+9)+'" font-size="9" fill="#cfd5e6" text-anchor="middle">'+(b.v>0?'+':'')+b.v.toFixed(1)+'%</text>';
+      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?h-1:9)+'" font-size="8" fill="#8d95ab" text-anchor="middle">'+esc(b.k)+'</text>';
+    });
+    return out+'</svg>';
+  }
+
+  function cardHtml(s,i){
+    const img = safeImg(s.image);
+    const av = s.type==='pulse' ? '<div class="av">📊</div>' : img ? '<img class="av" src="'+esc(img)+'" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '<div class="av">'+esc((s.title||'?').slice(0,2).toUpperCase())+'</div>';
+    return '<article class="card '+(s.type==='pulse'?'pulse':'')+'" data-i="'+i+'">'+
+      '<div class="top">'+av+'<div class="t"><b>'+esc(s.title)+'</b><small>'+esc(s.name)+'</small></div><span class="pill '+esc(s.verdict.tone)+'">'+esc(s.verdict.label)+'</span></div>'+
+      '<p class="headline">'+esc(s.headline)+'</p>'+
+      (s.bars&&s.bars.length?barsSvg(s.bars):'')+
+      '<div class="sec"><h4>What changed</h4>'+s.changed.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+
+      '<div class="sec"><h4>What it usually signals</h4><p>'+esc(s.signal)+'</p></div>'+
+      '<div class="sec"><h4>Who should care</h4><p>'+esc(s.who)+'</p></div>'+
+      (s.flags&&s.flags.length?'<div class="chips">'+s.flags.map(f=>'<span class="chip '+esc(f.type)+'">'+esc(f.text)+'</span>').join('')+'</div>':'')+
+      '<div class="facts">'+s.facts.map(f=>'<div><span>'+esc(f.k)+'</span><span>'+esc(f.v)+'</span></div>').join('')+'</div>'+
+      '<div class="actions"><button data-act="img">⬇ Share card</button><button data-act="script">📝 Copy video script</button><a href="'+esc(s.link)+'" target="_blank" rel="noopener">View on GeckoTerminal ↗</a></div>'+
+    '</article>';
+  }
+
+  function render(){
+    $('#grid').innerHTML = stories.map(cardHtml).join('');
+  }
+
+  $('#grid').addEventListener('click', async (e)=>{
+    const btn = e.target.closest('button[data-act]'); if(!btn) return;
+    const s = stories[+btn.closest('.card').dataset.i];
+    if(btn.dataset.act==='script'){
+      try{ await navigator.clipboard.writeText(s.script); btn.textContent='✓ Copied'; }
+      catch{ window.prompt('Copy the script:', s.script); }
+      setTimeout(()=>btn.textContent='📝 Copy video script',1600);
+    } else { downloadCard(s); }
+  });
+
+  // ---------- share card (canvas, 1080x1350) ----------
+  function wrap(ctx, text, x, y, maxW, lh, maxLines){
+    const words = String(text).split(/\s+/); let line='', lines=[];
+    for(const w of words){
+      const test = line? line+' '+w : w;
+      if(ctx.measureText(test).width>maxW && line){ lines.push(line); line=w; } else line=test;
+    }
+    if(line) lines.push(line);
+    if(maxLines && lines.length>maxLines){ lines=lines.slice(0,maxLines); lines[maxLines-1]=lines[maxLines-1].replace(/\s*\S*$/,'')+'…'; }
+    lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh));
+    return y+lines.length*lh;
+  }
+  const tone = {go:'#3ddc97',caution:'#ffb547',skip:'#ff5c6c',info:'#7aa2ff'};
+  function downloadCard(s){
+    const c=document.createElement('canvas'); c.width=1080; c.height=1350; const x=c.getContext('2d');
+    const g=x.createRadialGradient(540,0,50,540,0,1400); g.addColorStop(0,'#1d2240'); g.addColorStop(1,'#07080d');
+    x.fillStyle=g; x.fillRect(0,0,1080,1350);
+    x.fillStyle='#9b87ff'; x.font='700 34px system-ui,sans-serif'; x.fillText('InsightReel',70,95);
+    x.fillStyle='#8d95ab'; x.font='28px system-ui,sans-serif'; x.fillText('Solana data stories',270,95);
+    // verdict pill
+    const col=tone[s.verdict.tone]||'#7aa2ff';
+    x.font='700 34px system-ui,sans-serif'; const pw=x.measureText(s.verdict.label).width+56;
+    x.strokeStyle=col; x.lineWidth=3; x.beginPath(); x.roundRect(70,150,pw,64,32); x.stroke();
+    x.fillStyle=col; x.fillText(s.verdict.label,98,194);
+    // headline
+    x.fillStyle='#ffffff'; x.font='700 64px system-ui,sans-serif';
+    let y=wrap(x,s.headline,70,310,940,76,3);
+    // key lines
+    x.fillStyle='#cfd5e6'; x.font='34px system-ui,sans-serif';
+    y=wrap(x,s.changed[0]||'',70,y+30,940,46,2);
+    x.fillStyle='#8d95ab'; x.font='700 24px system-ui,sans-serif'; x.fillText('WHAT IT USUALLY SIGNALS',70,y+50);
+    x.fillStyle='#e9ecf5'; x.font='32px system-ui,sans-serif';
+    y=wrap(x,clean(s.signal.split('. Rule of thumb')[0].replace(/\.$/,'')+'.'),70,y+96,940,44,5);
+    x.fillStyle='#8d95ab'; x.font='700 24px system-ui,sans-serif'; x.fillText('WHO SHOULD CARE',70,y+40);
+    x.fillStyle='#e9ecf5'; x.font='32px system-ui,sans-serif';
+    y=wrap(x,s.who.split('. ')[0].replace(/\.$/,'')+'.',70,y+86,940,44,2);
+    // facts
+    const f=s.facts.slice(0,4); x.font='28px system-ui,sans-serif';
+    const baseY=y+50;
+    f.forEach((it,i)=>{ const col2=i%2, row=Math.floor(i/2); const fx=70+col2*480, fy=baseY+row*56;
+      x.fillStyle='#8d95ab'; x.font='28px system-ui,sans-serif'; x.fillText(it.k,fx,fy); x.fillStyle='#fff'; x.font='700 28px system-ui,sans-serif'; x.fillText(it.v,fx+210,fy); });
+    x.fillStyle='#8d95ab'; x.font='26px system-ui,sans-serif';
+    x.fillText('Data by Coingecko API  ·  Not investment advice',70,1300);
+    const a=document.createElement('a'); a.download='insightreel-'+(s.title||'story').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
+    a.href=c.toDataURL('image/png'); a.click();
+  }
+
+  // ---------- story mode ----------
+  let slides=[], idx=0, timer=null, paused=false, started=0; const DUR=6500;
+  function buildSlides(){
+    slides=[];
+    stories.forEach(s=>{
+      slides.push({s, kick:s.type==='pulse'?'Market pulse':'Story', big:s.headline, body:'', pill:true});
+      slides.push({s, kick:'What changed', big:'', small:s.changed.join(' ').length>230, body:s.changed.map(t=>'<p>'+esc(t)+'</p>').join('')});
+      slides.push({s, kick:'What it usually signals', big:'', body:'<p>'+esc(clean(s.signal))+'</p>'});
+      slides.push({s, kick:'Who should care', big:'', body:'<p>'+esc(s.who)+'</p><div class="stats">'+s.facts.slice(0,6).map(f=>'<div><span>'+esc(f.k)+'</span><span>'+esc(f.v)+'</span></div>').join('')+'</div>'});
+    });
+  }
+  function show(){
+    const sl=slides[idx]; if(!sl) return close();
+    const total=slides.length;
+    const stage=$('#stage');
+    // progress for the current story's 4 slides
+    const base=idx-(idx%4);
+    let prog='<div class="prog">'+[0,1,2,3].map(k=>'<i><b style="width:'+(base+k<idx?100:0)+'%"></b></i>').join('')+'</div>';
+    stage.innerHTML = prog+
+      '<div class="kick">'+(sl.s.type==='pulse'&&sl.kick==='Market pulse'?'InsightReel · Market pulse':esc(sl.s.title)+' · '+esc(sl.kick))+'</div>'+
+      '<div class="main">'+
+      (sl.pill?'<span class="pill pillbig '+esc(sl.s.verdict.tone)+'">'+esc(sl.s.verdict.label)+'</span>':'')+
+      (sl.big?'<div class="big">'+esc(sl.big)+'</div>':'')+
+      (sl.body?'<div class="body'+(sl.small?' small':'')+'">'+sl.body+'</div>':'')+
+      '</div>'+
+      '<div class="foot"><span>InsightReel</span><span>Data by Coingecko API</span></div>';
+    started=performance.now(); animate();
+  }
+  function animate(){
+    cancelAnimationFrame(timer);
+    const bar=$('#stage .prog i:nth-child('+((idx%4)+1)+') b');
+    const step=(t)=>{
+      if(!$('#story').classList.contains('on')) return;
+      if(!paused){ const p=Math.min(1,(t-started)/DUR); if(bar) bar.style.width=(p*100)+'%'; if(p>=1) return next(); }
+      else { started=t-(parseFloat(bar&&bar.style.width||0)/100)*DUR; }
+      timer=requestAnimationFrame(step);
+    };
+    timer=requestAnimationFrame(step);
+  }
+  function next(){ idx++; if(idx>=slides.length) return close(); show(); }
+  function prev(){ idx=Math.max(0,idx-1); show(); }
+  function open(){ if(!stories.length) return; buildSlides(); idx=0; paused=false; $('#story').classList.add('on'); show(); }
+  function close(){ cancelAnimationFrame(timer); $('#story').classList.remove('on'); }
+  $('#play').addEventListener('click',open);
+  $('#close').addEventListener('click',close);
+  $('#refresh').addEventListener('click',load);
+  document.addEventListener('keydown',e=>{
+    if(!$('#story').classList.contains('on')) return;
+    if(e.key==='Escape') close();
+    else if(e.key==='ArrowRight') next();
+    else if(e.key==='ArrowLeft') prev();
+    else if(e.key===' '){ e.preventDefault(); paused=!paused; }
+  });
+  $('#stage').addEventListener('click',next);
+
+  load();
+})();
+</script>
+</body>
+</html>

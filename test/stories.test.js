@@ -1,0 +1,124 @@
+// Unit tests for the story engine.
+// FIXTURES BELOW ARE SYNTHETIC and exist only to test the logic.
+// They are shaped like CoinGecko's documented responses and are never used by the app.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizePool, normalizeToken, analyze, buildTokenStory, buildStories, fmtUsd } from '../lib/stories.js';
+
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+
+const poolRes = (over = {}) => ({
+  id: 'solana_POOL111',
+  type: 'pool',
+  attributes: {
+    address: 'POOL111',
+    name: 'TESTCOIN / SOL',
+    pool_created_at: '2026-12-10T06:00:00Z', // 6h old
+    fdv_usd: '900000',
+    market_cap_usd: null,
+    reserve_in_usd: '120000',
+    price_change_percentage: { m5: '1.2', h1: '8.5', h6: '40.1', h24: '55.3' },
+    // 6h-old pool: hourly average = 480000 / 6 = 80000, so a 240000 last hour is a 3.0x spike.
+    volume_usd: { m5: '5000', h1: '240000', h6: '300000', h24: '480000' },
+    transactions: { h1: { buys: 300, sells: 150 }, h24: { buys: 2000, sells: 1200, buyers: 900, sellers: 600 } },
+    ...over,
+  },
+  relationships: { base_token: { data: { id: 'solana_MINT111' } }, dex: { data: { id: 'raydium' } } },
+});
+
+const tokenRes = (over = {}) => ({
+  attributes: {
+    name: 'Test Coin', symbol: 'TEST', image_url: 'https://example.com/t.png', gt_score: 72.4, gt_verified: false,
+    holders: { count: 5400, distribution_percentage: { top_10: '28.5' } },
+    mint_authority: 'no', freeze_authority: 'no',
+    ...over,
+  },
+});
+
+test('formatting', () => {
+  assert.equal(fmtUsd(1234567), '$1.23M');
+  assert.equal(fmtUsd(45300), '$45.3K');
+  assert.equal(fmtUsd(null), 'n/a');
+});
+
+test('normalizePool parses strings and age', () => {
+  const p = normalizePool(poolRes(), NOW);
+  assert.equal(p.tokenAddress, 'MINT111');
+  assert.equal(p.baseSymbol, 'TESTCOIN');
+  assert.equal(p.liquidity, 120000);
+  assert.equal(p.ageHours, 6);
+  assert.equal(p.change.h24, 55.3);
+  assert.equal(p.marketCap, null);
+});
+
+test('healthy token with volume spike gets "Worth a video"', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const token = normalizeToken(tokenRes());
+  const { verdict, flags, derived } = analyze(pool, token);
+  assert.equal(verdict.tone, 'go');
+  assert.ok(derived.spike > 2.5, 'spike = last hour vs hourly average over 6h pool life');
+  assert.ok(flags.some((f) => f.code === 'spike'));
+  assert.ok(flags.some((f) => f.code === 'new'));
+});
+
+test('active mint authority + tiny liquidity => Skip', () => {
+  const pool = normalizePool(poolRes({ reserve_in_usd: '4000' }), NOW);
+  const token = normalizeToken(tokenRes({ mint_authority: 'yes' }));
+  assert.equal(analyze(pool, token).verdict.tone, 'skip');
+});
+
+test('single risk flag => Cover with caution', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const token = normalizeToken(tokenRes({ holders: { count: 90, distribution_percentage: { top_10: '82' } } }));
+  const { verdict, flags } = analyze(pool, token);
+  assert.equal(verdict.tone, 'caution');
+  assert.ok(flags.some((f) => f.code === 'top10'));
+});
+
+test('missing token data is reported as unknown, never assumed safe', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const story = buildTokenStory(pool, null, NOW);
+  assert.match(story.signal, /could not fetch/i);
+  assert.equal(story.facts.find((f) => f.k === 'Mint auth.').v, 'unknown');
+  assert.equal(story.facts.find((f) => f.k === 'Holders').v, 'unknown');
+});
+
+test('unknown authority values stay unknown', () => {
+  const t = normalizeToken(tokenRes({ mint_authority: null, freeze_authority: 'maybe' }));
+  assert.equal(t.mintActive, null);
+  assert.equal(t.freezeActive, null);
+});
+
+test('story includes attribution and the three sections', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const s = buildTokenStory(pool, normalizeToken(tokenRes()), NOW);
+  assert.ok(s.changed.length >= 2);
+  assert.ok(s.signal.length > 20);
+  assert.ok(s.who.length > 20);
+  assert.match(s.script, /Data by CoinGecko API/);
+  assert.match(s.headline, /TEST/);
+});
+
+test('pulse story counts match the inputs', () => {
+  const pools = [
+    normalizePool(poolRes(), NOW),
+    normalizePool(poolRes({ address: 'POOL222', name: 'RUG / SOL', reserve_in_usd: '3000', pool_created_at: '2026-12-10T11:00:00Z' }), NOW),
+  ];
+  pools[1].tokenAddress = 'MINT222';
+  pools[1].poolAddress = 'POOL222';
+  const tokens = { MINT111: normalizeToken(tokenRes()), MINT222: normalizeToken(tokenRes({ mint_authority: 'yes' })) };
+  const stories = buildStories(pools, tokens, NOW);
+  assert.equal(stories[0].type, 'pulse');
+  assert.equal(stories.length, 3);
+  assert.match(stories[0].headline, /2 trending Solana pools: 1 thin, 2 brand new/);
+  assert.match(stories[0].changed.join(' '), /1 of 2 tokens with authority data still have an active mint authority/);
+});
+
+test('no invented historical claims in generated text', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const s = buildTokenStory(pool, normalizeToken(tokenRes()), NOW);
+  const all = [s.signal, s.who, s.script, ...s.changed].join(' ').toLowerCase();
+  for (const banned of ['historically', 'has preceded', 'guaranteed', 'will pump', 'buy now']) {
+    assert.ok(!all.includes(banned), `text must not contain "${banned}"`);
+  }
+});

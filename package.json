@@ -1,0 +1,14 @@
+{
+  "name": "insightreel",
+  "version": "0.1.0",
+  "description": "InsightReel: Solana data-to-story engine built on the Coingecko API",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "node dev-server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
