@@ -6,9 +6,20 @@
 <title>InsightReel — Solana data stories</title>
 <meta name="description" content="InsightReel turns live Solana market data into short, shareable explanations: what changed, what it usually signals, and who should care.">
 <style>
-  :root{
-    --bg:#0b0d12; --panel:#12151d; --panel2:#171b26; --line:#232837; --text:#e9ecf5; --muted:#8d95ab;
-    --go:#3ddc97; --caution:#ffb547; --skip:#ff5c6c; --info:#7aa2ff; --accent:#9b87ff;
+  :root,[data-theme="warm"]{
+    --bg:#faf6ef; --panel:#fffdf8; --panel2:#f3ece0; --line:#e5dac7; --text:#2b2620; --muted:#7a6f60; --soft:#4a4238;
+    --go:#17734f; --caution:#a55f00; --skip:#bf2b3b; --info:#2f5fb3; --accent:#c4572a; --on-accent:#fffdf8;
+    --pulse1:#fbeedb; --stage1:#fff6e6; --stage2:#f4e6cd; --overlay:#e9dfcc; --shadow:0 1px 2px rgba(80,55,20,.06),0 6px 18px rgba(80,55,20,.06);
+  }
+  [data-theme="cool"]{
+    --bg:#f1f5fb; --panel:#ffffff; --panel2:#e9eff8; --line:#d3dded; --text:#16202f; --muted:#5d6b82; --soft:#33415a;
+    --go:#0b7a58; --caution:#9a5c00; --skip:#c02a3f; --info:#2457c5; --accent:#3b5bdb; --on-accent:#ffffff;
+    --pulse1:#e4ecff; --stage1:#ffffff; --stage2:#dfe9fb; --overlay:#d8e2f3; --shadow:0 1px 2px rgba(20,40,90,.06),0 6px 18px rgba(20,40,90,.07);
+  }
+  [data-theme="dark"]{
+    --bg:#0b0d12; --panel:#12151d; --panel2:#171b26; --line:#232837; --text:#e9ecf5; --muted:#8d95ab; --soft:#cfd5e6;
+    --go:#3ddc97; --caution:#ffb547; --skip:#ff5c6c; --info:#7aa2ff; --accent:#9b87ff; --on-accent:#0b0d12;
+    --pulse1:#151a2b; --stage1:#1b1f35; --stage2:#0a0c14; --overlay:#05060a; --shadow:none;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -21,11 +32,14 @@
   .btns{display:flex;gap:8px;flex-wrap:wrap}
   button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
   button:hover{border-color:var(--accent)}
-  button.primary{background:var(--accent);color:#0b0d12;border-color:var(--accent);font-weight:600}
+  button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+  .themes{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
+  .themes button{border:0;border-radius:0;background:transparent;padding:8px 12px;font-size:13px}
+  .themes button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
   .status{color:var(--muted);font-size:13px;margin:10px 0 18px}
   .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
-  .card.pulse{grid-column:1/-1;background:linear-gradient(135deg,#151a2b,#12151d)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+  .card.pulse{grid-column:1/-1;background:linear-gradient(135deg,var(--pulse1),var(--panel))}
   .top{display:flex;gap:12px;align-items:center}
   .av{width:42px;height:42px;border-radius:50%;background:var(--panel2);object-fit:cover;flex:none;display:grid;place-items:center;font-weight:700;color:var(--muted)}
   .top .t{flex:1;min-width:0}
@@ -39,7 +53,7 @@
   .sec p{margin:0 0 4px;font-size:14.5px}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
-  .chip.risk{color:var(--skip);border-color:#5b2a31} .chip.hype{color:var(--go);border-color:#1f4a3a} .chip.note{color:var(--caution);border-color:#5a4524}
+  .chip.risk{color:var(--skip);border-color:color-mix(in srgb,var(--skip) 40%,var(--line))} .chip.hype{color:var(--go);border-color:color-mix(in srgb,var(--go) 40%,var(--line))} .chip.note{color:var(--caution);border-color:color-mix(in srgb,var(--caution) 40%,var(--line))}
   .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;font-size:13px}
   .facts div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:3px}
   .facts span:first-child{color:var(--muted)}
@@ -47,30 +61,33 @@
   .actions button,.actions a{font-size:13px;padding:6px 11px}
   .actions a{border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--text);background:var(--panel2)}
   svg.bars{width:100%;height:64px}
-  .err{background:#2a1418;border:1px solid #5b2a31;border-radius:12px;padding:16px}
+  .err{background:color-mix(in srgb,var(--skip) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--skip) 40%,var(--line));border-radius:12px;padding:16px}
   .disclaimer{color:var(--muted);font-size:12.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
   /* story mode */
-  #story{position:fixed;inset:0;background:#05060a;display:none;z-index:50;align-items:center;justify-content:center}
+  #story{position:fixed;inset:0;background:var(--overlay);display:none;z-index:50;align-items:center;justify-content:center}
   #story.on{display:flex}
-  .stage{position:relative;height:min(96vh,calc(96vw*16/9));aspect-ratio:9/16;background:radial-gradient(120% 80% at 50% 0%,#1b1f35,#0a0c14);border:1px solid var(--line);border-radius:22px;padding:6% 7%;display:flex;flex-direction:column;overflow:hidden}
+  .stage{position:relative;height:min(96vh,calc(96vw*16/9));aspect-ratio:9/16;background:radial-gradient(120% 80% at 50% 0%,var(--stage1),var(--stage2));border:1px solid var(--line);border-radius:22px;padding:6% 7%;display:flex;flex-direction:column;overflow:hidden}
   .stage .prog{display:flex;gap:4px;margin-bottom:5%}
-  .stage .prog i{flex:1;height:3px;background:#2a2f44;border-radius:2px;overflow:hidden}
+  .stage .prog i{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
   .stage .prog i b{display:block;height:100%;width:0;background:var(--accent)}
   .stage .kick{font-size:clamp(11px,1.7vh,16px);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .stage .main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4%}
   .stage .big{font-size:clamp(26px,5.4vh,52px);font-weight:750;line-height:1.15;margin:0}
-  .stage .body{font-size:clamp(18px,3.3vh,32px);line-height:1.38;color:#dfe4f2}
+  .stage .body{font-size:clamp(18px,3.3vh,32px);line-height:1.38;color:var(--soft)}
   .stage .body.small{font-size:clamp(14px,2.4vh,23px)}
   .stage .body p{margin:0 0 4%}
   .stage .pillbig{align-self:flex-start;font-size:clamp(12px,2.2vh,20px);padding:.35em .9em}
   .stage .foot{margin-top:auto;font-size:clamp(10px,1.5vh,14px);color:var(--muted);display:flex;justify-content:space-between}
   .stage .stats{display:grid;grid-template-columns:1fr 1fr;gap:2% 6%;font-size:clamp(12px,2vh,19px);margin-top:6%}
-  .stage .stats div{display:flex;justify-content:space-between;border-bottom:1px dashed #2a2f44;padding-bottom:3%}
+  .stage .stats div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:3%}
   .stage .stats span:first-child{color:var(--muted)}
   #story .hint{position:absolute;top:10px;right:14px;color:var(--muted);font-size:12px}
   #story .x{position:absolute;top:8px;left:12px}
   @media (max-width:520px){.facts{grid-template-columns:1fr}}
 </style>
+<script>
+  try{ var t=localStorage.getItem('ir-theme'); if(t==='warm'||t==='cool'||t==='dark') document.documentElement.setAttribute('data-theme',t); }catch(e){}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -80,6 +97,11 @@
       <p class="tag">Live Solana data turned into stories: <b>what changed</b>, <b>what it usually signals</b>, and <b>who should care</b>. Built for creators who need to know what is worth a video.</p>
     </div>
     <div class="btns">
+      <div class="themes" role="group" aria-label="Theme">
+        <button data-theme-btn="warm" aria-pressed="true">Warm</button>
+        <button data-theme-btn="cool" aria-pressed="false">Cool</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
       <button id="refresh">↻ Refresh</button>
       <button id="play" class="primary">▶ Story mode</button>
     </div>
@@ -127,15 +149,15 @@
     const max = Math.max(5, ...vals.map(Math.abs));
     const w=300,h=64,mid=h/2, bw=46, gap=(w-bw*bars.length)/(bars.length+1);
     let out='<svg class="bars" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Price change by timeframe">';
-    out+='<line x1="0" x2="'+w+'" y1="'+mid+'" y2="'+mid+'" stroke="#2a2f44"/>';
+    out+='<line x1="0" x2="'+w+'" y1="'+mid+'" y2="'+mid+'" style="stroke:var(--line)"/>';
     bars.forEach((b,i)=>{
       const x=gap+i*(bw+gap);
-      if(b.v==null){ out+='<text x="'+(x+bw/2)+'" y="'+(h-2)+'" font-size="9" fill="#8d95ab" text-anchor="middle">'+esc(b.k)+' n/a</text>'; return; }
+      if(b.v==null){ out+='<text x="'+(x+bw/2)+'" y="'+(h-2)+'" font-size="9" style="fill:var(--muted)" text-anchor="middle">'+esc(b.k)+' n/a</text>'; return; }
       const bh=Math.max(2,Math.abs(b.v)/max*(mid-10));
       const y=b.v>=0?mid-bh:mid;
-      out+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" fill="'+(b.v>=0?'#3ddc97':'#ff5c6c')+'"/>';
-      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?y-2:y+bh+9)+'" font-size="9" fill="#cfd5e6" text-anchor="middle">'+(b.v>0?'+':'')+b.v.toFixed(1)+'%</text>';
-      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?h-1:9)+'" font-size="8" fill="#8d95ab" text-anchor="middle">'+esc(b.k)+'</text>';
+      out+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" style="fill:var('+(b.v>=0?'--go':'--skip')+')"/>';
+      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?y-2:y+bh+9)+'" font-size="9" style="fill:var(--soft)" text-anchor="middle">'+(b.v>0?'+':'')+b.v.toFixed(1)+'%</text>';
+      out+='<text x="'+(x+bw/2)+'" y="'+(b.v>=0?h-1:9)+'" font-size="8" style="fill:var(--muted)" text-anchor="middle">'+esc(b.k)+'</text>';
     });
     return out+'</svg>';
   }
@@ -182,36 +204,36 @@
     lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh));
     return y+lines.length*lh;
   }
-  const tone = {go:'#3ddc97',caution:'#ffb547',skip:'#ff5c6c',info:'#7aa2ff'};
+  const cv = (n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   function downloadCard(s){
     const c=document.createElement('canvas'); c.width=1080; c.height=1350; const x=c.getContext('2d');
-    const g=x.createRadialGradient(540,0,50,540,0,1400); g.addColorStop(0,'#1d2240'); g.addColorStop(1,'#07080d');
+    const g=x.createRadialGradient(540,0,50,540,0,1400); g.addColorStop(0,cv('--stage1')); g.addColorStop(1,cv('--stage2'));
     x.fillStyle=g; x.fillRect(0,0,1080,1350);
-    x.fillStyle='#9b87ff'; x.font='700 34px system-ui,sans-serif'; x.fillText('InsightReel',70,95);
-    x.fillStyle='#8d95ab'; x.font='28px system-ui,sans-serif'; x.fillText('Solana data stories',270,95);
+    x.fillStyle=cv('--accent'); x.font='700 34px system-ui,sans-serif'; x.fillText('InsightReel',70,95);
+    x.fillStyle=cv('--muted'); x.font='28px system-ui,sans-serif'; x.fillText('Solana data stories',270,95);
     // verdict pill
-    const col=tone[s.verdict.tone]||'#7aa2ff';
+    const col=cv('--'+s.verdict.tone)||cv('--info');
     x.font='700 34px system-ui,sans-serif'; const pw=x.measureText(s.verdict.label).width+56;
     x.strokeStyle=col; x.lineWidth=3; x.beginPath(); x.roundRect(70,150,pw,64,32); x.stroke();
     x.fillStyle=col; x.fillText(s.verdict.label,98,194);
     // headline
-    x.fillStyle='#ffffff'; x.font='700 64px system-ui,sans-serif';
+    x.fillStyle=cv('--text'); x.font='700 64px system-ui,sans-serif';
     let y=wrap(x,s.headline,70,310,940,76,3);
     // key lines
-    x.fillStyle='#cfd5e6'; x.font='34px system-ui,sans-serif';
+    x.fillStyle=cv('--soft'); x.font='34px system-ui,sans-serif';
     y=wrap(x,s.changed[0]||'',70,y+30,940,46,2);
-    x.fillStyle='#8d95ab'; x.font='700 24px system-ui,sans-serif'; x.fillText('WHAT IT USUALLY SIGNALS',70,y+50);
-    x.fillStyle='#e9ecf5'; x.font='32px system-ui,sans-serif';
+    x.fillStyle=cv('--muted'); x.font='700 24px system-ui,sans-serif'; x.fillText('WHAT IT USUALLY SIGNALS',70,y+50);
+    x.fillStyle=cv('--text'); x.font='32px system-ui,sans-serif';
     y=wrap(x,clean(s.signal.split('. Rule of thumb')[0].replace(/\.$/,'')+'.'),70,y+96,940,44,5);
-    x.fillStyle='#8d95ab'; x.font='700 24px system-ui,sans-serif'; x.fillText('WHO SHOULD CARE',70,y+40);
-    x.fillStyle='#e9ecf5'; x.font='32px system-ui,sans-serif';
+    x.fillStyle=cv('--muted'); x.font='700 24px system-ui,sans-serif'; x.fillText('WHO SHOULD CARE',70,y+40);
+    x.fillStyle=cv('--text'); x.font='32px system-ui,sans-serif';
     y=wrap(x,s.who.split('. ')[0].replace(/\.$/,'')+'.',70,y+86,940,44,2);
     // facts
-    const f=s.facts.slice(0,4); x.font='28px system-ui,sans-serif';
+    const f=s.facts.slice(0,4);
     const baseY=y+50;
     f.forEach((it,i)=>{ const col2=i%2, row=Math.floor(i/2); const fx=70+col2*480, fy=baseY+row*56;
-      x.fillStyle='#8d95ab'; x.font='28px system-ui,sans-serif'; x.fillText(it.k,fx,fy); x.fillStyle='#fff'; x.font='700 28px system-ui,sans-serif'; x.fillText(it.v,fx+210,fy); });
-    x.fillStyle='#8d95ab'; x.font='26px system-ui,sans-serif';
+      x.fillStyle=cv('--muted'); x.font='28px system-ui,sans-serif'; x.fillText(it.k,fx,fy); x.fillStyle=cv('--text'); x.font='700 28px system-ui,sans-serif'; x.fillText(it.v,fx+210,fy); });
+    x.fillStyle=cv('--muted'); x.font='26px system-ui,sans-serif';
     x.fillText('Data by Coingecko API  ·  Not investment advice',70,1300);
     const a=document.createElement('a'); a.download='insightreel-'+(s.title||'story').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
     a.href=c.toDataURL('image/png'); a.click();
@@ -271,6 +293,14 @@
     else if(e.key===' '){ e.preventDefault(); paused=!paused; }
   });
   $('#stage').addEventListener('click',next);
+
+  function setTheme(t){
+    document.documentElement.setAttribute('data-theme',t);
+    document.querySelectorAll('[data-theme-btn]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.themeBtn===t)));
+    try{ localStorage.setItem('ir-theme',t); }catch(e){}
+  }
+  document.querySelectorAll('[data-theme-btn]').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.themeBtn)));
+  setTheme(document.documentElement.getAttribute('data-theme')||'warm');
 
   load();
 })();

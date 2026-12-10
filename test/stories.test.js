@@ -122,3 +122,26 @@ test('no invented historical claims in generated text', () => {
     assert.ok(!all.includes(banned), `text must not contain "${banned}"`);
   }
 });
+
+test('extreme 24h move forces a caution even when everything else looks fine', () => {
+  const pool = normalizePool(poolRes({ price_change_percentage: { m5: '1', h1: '5', h6: '900', h24: '7308.5' } }), NOW);
+  const { verdict, flags } = analyze(pool, normalizeToken(tokenRes()));
+  assert.equal(verdict.tone, 'caution');
+  assert.ok(flags.some((f) => f.code === 'extreme'));
+  assert.ok(!flags.some((f) => f.code === 'move'), 'no duplicate generic move note');
+});
+
+test('very high volume vs liquidity is surfaced as a neutral note, not a risk', () => {
+  const pool = normalizePool(poolRes({ reserve_in_usd: '100000', volume_usd: { m5: '1', h1: '100000', h6: '2000000', h24: '4000000' } }), NOW);
+  const { flags } = analyze(pool, normalizeToken(tokenRes()));
+  const n = flags.find((f) => f.code === 'turnover');
+  assert.ok(n && n.type === 'note');
+  assert.match(n.text, /40x/);
+});
+
+test('age label never contradicts "under 24 hours"', () => {
+  const pool = normalizePool(poolRes({ pool_created_at: '2026-12-09T12:20:00Z' }), NOW); // 23h40m old
+  const s = buildTokenStory(pool, normalizeToken(tokenRes()), NOW);
+  assert.match(s.changed.join(' '), /23 hours old/);
+  assert.ok(s.flags.some((f) => /under 24 hours old/i.test(f.text)));
+});
