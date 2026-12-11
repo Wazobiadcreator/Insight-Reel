@@ -3,7 +3,7 @@
 // They are shaped like CoinGecko's documented responses and are never used by the app.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePool, normalizeToken, analyze, buildTokenStory, buildStories, fmtUsd } from '../lib/stories.js';
+import { normalizePool, normalizeToken, analyze, buildTokenStory, buildStories, fmtUsd, scriptify, indexIncluded, cleanImg } from '../lib/stories.js';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 
@@ -95,7 +95,7 @@ test('story includes attribution and the three sections', () => {
   assert.ok(s.changed.length >= 2);
   assert.ok(s.signal.length > 20);
   assert.ok(s.who.length > 20);
-  assert.match(s.script, /Data by CoinGecko API/);
+  assert.match(s.script, /Data powered by CoinGecko/);
   assert.match(s.headline, /TEST/);
 });
 
@@ -144,4 +144,134 @@ test('age label never contradicts "under 24 hours"', () => {
   const s = buildTokenStory(pool, normalizeToken(tokenRes()), NOW);
   assert.match(s.changed.join(' '), /23 hours old/);
   assert.ok(s.flags.some((f) => /under 24 hours old/i.test(f.text)));
+});
+
+test('token script follows the creator template, with live statistics', () => {
+  const pool = normalizePool(poolRes(), NOW);
+  const s = buildTokenStory(pool, normalizeToken(tokenRes({ gt_verified: true })), NOW);
+  const p = s.scriptParts;
+  assert.equal(p.hook, 'Is TEST worth making a video about today? Let’s look at the numbers.');
+  assert.match(p.body, /^Over the last 24 hours, TEST is up over 55%, and it’s still climbing—up 8\.5% in the past hour\./);
+  assert.match(p.body, /It’s trading in a brand-new, GT-verified pool that’s under 24 hours old, sitting at \$120\.0K in liquidity with \$480\.0K in 24-hour volume\./);
+  assert.match(p.body, /Out of more than 3,200 trades, 63% have been buys—over 2,000 buys compared to around 1,200 sells\./);
+  assert.equal(
+    p.takeaway,
+    'There are no major red flags in the data we checked, and massive early surges like this tend to pull a lot of eyes. If you’re a creator looking for a topic with real on-chain activity behind it, this one is worth putting on your radar.'
+  );
+  assert.equal(p.outro, 'Remember, this is just a content signal, not financial advice—always do your own research. Data powered by CoinGecko.');
+  assert.match(s.script, /^Hook: .*\n\nBody: .*\n\nTakeaway: .*\n\nOutro: /s);
+});
+
+test('golden: the creator\'s own sample body comes out word for word from the same statistics', () => {
+  const pool = normalizePool(
+    poolRes({
+      name: 'TWO / SOL',
+      price_change_percentage: { m5: '0.1', h1: '1.5', h6: '200', h24: '8075.4' },
+      reserve_in_usd: '118500',
+      volume_usd: { m5: '1', h1: '10000', h6: '900000', h24: '4450000' },
+      transactions: { h1: { buys: 1, sells: 1 }, h24: { buys: 50100, sells: 41200, buyers: 1, sellers: 1 } },
+    }),
+    NOW
+  );
+  const s = buildTokenStory(pool, normalizeToken(tokenRes({ symbol: 'TWO', gt_verified: true })), NOW);
+  assert.equal(
+    s.scriptParts.body,
+    'Over the last 24 hours, TWO is up over 8,075%, and it’s still holding steady—up 1.5% in the past hour. ' +
+      'It’s trading in a brand-new, GT-verified pool that’s under 24 hours old, sitting at $118.5K in liquidity with a massive $4.45M in 24-hour volume. ' +
+      'Out of more than 91,000 trades, 55% have been buys—over 50,000 buys compared to around 41,000 sells.'
+  );
+  assert.equal(s.scriptParts.hook, 'Is TWO worth making a video about today? Let’s look at the numbers.');
+});
+
+test('"a massive" only appears when volume is at least 10x liquidity', () => {
+  const quiet = buildTokenStory(normalizePool(poolRes(), NOW), normalizeToken(tokenRes()), NOW);
+  assert.ok(!/a massive/.test(quiet.scriptParts.body));
+  const wild = buildTokenStory(
+    normalizePool(poolRes({ reserve_in_usd: '118500', volume_usd: { m5: '1', h1: '1000', h6: '5000', h24: '4450000' } }), NOW),
+    normalizeToken(tokenRes()),
+    NOW
+  );
+  assert.match(wild.scriptParts.body, /sitting at \$118\.5K in liquidity with a massive \$4\.45M in 24-hour volume\./);
+});
+
+test('the hour clause follows the direction of the move', () => {
+  const body = (h1, h24) =>
+    buildTokenStory(
+      normalizePool(poolRes({ price_change_percentage: { m5: '0', h1: String(h1), h6: '0', h24: String(h24) } }), NOW),
+      normalizeToken(tokenRes()),
+      NOW
+    ).scriptParts.body;
+  assert.match(body(1.5, 20), /still holding steady—up 1\.5% in the past hour/);
+  assert.match(body(12, 20), /still climbing—up 12% in the past hour/);
+  assert.match(body(-2, 20), /cooling slightly—down 2% in the past hour/);
+  assert.match(body(-9, 20), /pulling back—down 9% in the past hour/);
+  assert.match(body(3, -17), /Over the last 24 hours, TEST is down over 17%, though it’s bouncing—up 3% in the past hour/);
+  assert.match(body(-3, -17), /still sliding—down 3% in the past hour/);
+});
+
+test('a flagged token never claims "no major red flags" and repeats the same number', () => {
+  const pool = normalizePool(poolRes({ price_change_percentage: { m5: '1', h1: '5', h6: '900', h24: '7308.5' } }), NOW);
+  const s = buildTokenStory(pool, normalizeToken(tokenRes()), NOW);
+  assert.equal(s.verdict.tone, 'caution');
+  assert.match(s.scriptParts.body, /TEST is up over 7,308%/);
+  assert.match(
+    s.scriptParts.takeaway,
+    /There’s a red flag in the data we checked: an extreme price move—up over 7,308% in 24 hours—that’s worth verifying before you cover it\./
+  );
+  assert.match(s.scriptParts.takeaway, /“what to check before you ape in”/);
+  assert.ok(!/no major red flags/i.test(s.script));
+});
+
+test('skip scripts list every red flag', () => {
+  const pool = normalizePool(poolRes({ reserve_in_usd: '4000' }), NOW);
+  const s = buildTokenStory(pool, normalizeToken(tokenRes({ mint_authority: 'yes' })), NOW);
+  assert.equal(s.verdict.tone, 'skip');
+  assert.match(
+    s.scriptParts.takeaway,
+    /^There are red flags in the data we checked: only \$4\.0K of liquidity; the mint authority is still active \(more supply can be created\)\./
+  );
+});
+
+test('missing token data is admitted in the script', () => {
+  const s = buildTokenStory(normalizePool(poolRes(), NOW), null, NOW);
+  assert.match(s.scriptParts.takeaway, /only partial/);
+});
+
+test('market pulse script uses the same four-part template', () => {
+  const pools = [normalizePool(poolRes(), NOW)];
+  const stories = buildStories(pools, { MINT111: normalizeToken(tokenRes()) }, NOW);
+  const p = stories[0].scriptParts;
+  assert.equal(p.hook, 'Is Solana’s trending list worth making a video about today? Let’s look at the numbers.');
+  assert.match(p.body, /^Right now, 1 pool is trending, and it is under 24 hours old\./);
+  assert.match(p.outro, /Data powered by CoinGecko\.$/);
+});
+
+test('search results can skip the market pulse card', () => {
+  const pools = [normalizePool(poolRes(), NOW)];
+  const stories = buildStories(pools, { MINT111: normalizeToken(tokenRes()) }, NOW, { pulse: false });
+  assert.equal(stories.length, 1);
+  assert.equal(stories[0].type, 'token');
+});
+
+test('scriptify makes card phrases speakable', () => {
+  assert.equal(scriptify('an extreme price move (+5238% in 24h)'), 'an extreme price move (up 5,238% in 24 hours)');
+  assert.equal(scriptify('sells outnumber buys while the price is down 64% in 1h'), 'sells outnumber buys while the price is down 64% in 1 hour');
+});
+
+test('token name, symbol and image from the response fill in when token info is missing', () => {
+  const included = indexIncluded({
+    included: [{ id: 'solana_MINT111', type: 'token', attributes: { name: 'Test Coin', symbol: 'TEST', image_url: 'https://coin-images.coingecko.com/x.png' } }],
+  });
+  const pool = normalizePool(poolRes(), NOW, included);
+  const s = buildTokenStory(pool, null, NOW);
+  assert.equal(s.image, 'https://coin-images.coingecko.com/x.png');
+  assert.equal(s.name, 'Test Coin');
+  assert.equal(s.tokenAddress, 'MINT111');
+});
+
+test('placeholder image values are ignored', () => {
+  assert.equal(cleanImg('missing.png'), null);
+  assert.equal(cleanImg('http://insecure.example/a.png'), null);
+  assert.equal(cleanImg(null), null);
+  assert.equal(cleanImg('https://coin-images.coingecko.com/a.png'), 'https://coin-images.coingecko.com/a.png');
 });

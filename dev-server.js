@@ -1,24 +1,37 @@
-// Local dev server: serves /public and the /api/stories function.
+// Local dev server: serves /public and the /api functions.
 // Usage: put your key in .env, then run `node --env-file=.env dev-server.js`
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import handler from './api/stories.js';
+import stories from './api/stories.js';
+import search from './api/search.js';
+import img from './api/img.js';
 
+const routes = { '/api/stories': stories, '/api/search': search, '/api/img': img };
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
 const port = process.env.PORT || 3000;
 
 http
   .createServer(async (req, res) => {
-    const path = new URL(req.url, 'http://x').pathname;
-    if (path === '/api/stories') {
+    const url = new URL(req.url, 'http://localhost');
+    const handler = routes[url.pathname];
+    if (handler) {
+      // Small shim so the same handlers that run on Vercel also run here.
+      req.query = Object.fromEntries(url.searchParams);
       res.status = (c) => ((res.statusCode = c), res);
       res.json = (o) => (res.setHeader('content-type', 'application/json'), res.end(JSON.stringify(o)));
+      res.send = (b) => res.end(b);
       return handler(req, res);
     }
-    const file = normalize(join(root, path === '/' ? 'index.html' : path));
+    const file = normalize(join(root, url.pathname === '/' ? 'index.html' : url.pathname));
     if (!file.startsWith(root)) return res.writeHead(403).end();
     try {
       const body = await readFile(file);

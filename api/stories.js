@@ -2,7 +2,7 @@
 // Runs on the server so the CoinGecko key stays hidden.
 
 import { cg, CoinGeckoError } from '../lib/coingecko.js';
-import { normalizePool, normalizeToken, buildStories } from '../lib/stories.js';
+import { normalizePool, normalizeToken, buildStories, indexIncluded } from '../lib/stories.js';
 
 const MAX_POOLS = 8; // 1 trending call + up to 8 token-info calls per refresh
 const TTL_MS = 60_000;
@@ -12,8 +12,9 @@ let cache = { at: 0, payload: null };
 async function load() {
   const trending = await cg('/onchain/networks/solana/trending_pools', { include: 'base_token,dex' });
   const now = Date.now();
+  const included = indexIncluded(trending);
   const pools = (trending.data || [])
-    .map((r) => normalizePool(r, now))
+    .map((r) => normalizePool(r, now, included))
     .filter((p) => p.tokenAddress)
     .slice(0, MAX_POOLS);
 

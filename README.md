@@ -15,10 +15,12 @@ Built for the **Analytics track** of the Long Tail hackathon (Superteam x Coinge
 
 ## What you get
 
-- **Story cards** for every trending Solana pool, each with a verdict: *Worth a video*, *Cover with caution* or *Skip*, and the reasons behind it.
+- **Search any token**: type a name, a symbol or paste a Solana contract address and get the same story card for it. Links like `/?q=bonk` work too.
+- **Story cards** for every trending Solana pool, each with a verdict: *Worth a video*, *Cover with caution* or *Skip*, and the reasons behind it. Each card shows the token's image as used by Coingecko, its name and a short version of its address.
 - **Market pulse** card that summarises the whole trending set (how many pools are thin, how many are brand new, how many tokens still have an active mint authority).
-- **Share cards**: one click downloads a 1080x1350 image with the headline, the insight and the key numbers.
-- **Video script** per story, copied to the clipboard, ready to read for a 30-60 second video.
+- **Share cards**: one click downloads a 1080x1350 image with the token image, the headline, the insight and the key numbers.
+- **Video script** per story in four parts (Hook, Body, Takeaway, Outro), copied to the clipboard, ready to read for a 30-60 second video. Every number in it is the live number for that token.
+- **Themes**: one icon button cycles warm, cool and dark. Your choice is remembered.
 - **Story mode**: a full-screen 9:16 slideshow of every story that plays automatically. Screen-record it for X, Shorts or Reels.
 
 ## How Coingecko API is used
@@ -29,8 +31,11 @@ All data comes from the Coingecko API (Pro, Analyst plan). The data drives every
 | --- | --- |
 | `GET /onchain/networks/solana/trending_pools` (with `include=base_token,dex`) | The list of trending Solana pools: liquidity, 24h volume, price change over 5m/1h/6h/24h, buy and sell counts, pool age |
 | `GET /onchain/networks/solana/tokens/{address}/info` | Safety and holder data per token: mint authority, freeze authority, holder count, top-10 holder share, GT score, GT Verified |
+| `GET /onchain/search/pools` (with `network=solana`, `include=base_token,quote_token,dex`) | Token search by name, symbol or address. The `included` tokens also carry each token's name and image |
 
-Up to 9 API calls are made per refresh (1 trending call and 8 token-info calls), cached on the server for 60 seconds.
+Up to 9 API calls are made per refresh (1 trending call and 8 token-info calls). A search makes up to 7 (1 search call and up to 6 token-info calls). Both are cached on the server for 60 seconds.
+
+Token images come from Coingecko's own `image_url`. The browser shows them directly on the page. For the downloadable share card they are fetched through a small same-origin proxy (`api/img.js`) that only accepts `https` images from `coingecko.com` and `geckoterminal.com`, so the card can be exported as a PNG.
 
 Data is attributed as **"Data by Coingecko API"** in the page header, on every share card, in every script and on every story-mode slide.
 
@@ -64,7 +69,7 @@ node --env-file=.env dev-server.js
 1. Push this folder to a public GitHub repo.
 2. On Vercel, choose **Add New Project** and import the repo.
 3. Before deploying, open **Environment Variables** and add `COINGECKO_API_KEY` with your key.
-4. Deploy. The key stays on the server (`api/stories.js`) and is never sent to the browser.
+4. Deploy. The key stays on the server (`api/*.js`) and is never sent to the browser.
 
 ### Tests
 
@@ -77,10 +82,14 @@ The tests cover the story engine with synthetic fixtures shaped like Coingecko's
 ## Project layout
 
 ```
-api/stories.js     Server function: calls Coingecko, returns stories (key stays here)
+api/stories.js     Server function: trending pools -> stories (key stays here)
+api/search.js      Server function: search any Solana token -> stories
+api/img.js         Image proxy for token images (Coingecko / GeckoTerminal hosts only)
 lib/coingecko.js   Small API client
-lib/stories.js     Story engine: normalise data, flag risks, write the three-part stories
-public/index.html  The app (cards, share-card export, story mode)
+lib/stories.js     Story engine: normalise data, flag risks, write the stories and video scripts
+lib/search.js      Search helpers: query checks, one pool per token, ranking
+public/index.html  The app (search, cards, share-card export, story mode, theme toggle)
+public/*.svg, *.png  Logo, favicon and social preview image
 test/              Unit tests
 ```
 
@@ -90,7 +99,8 @@ Everything in this repository was built from 1 Dec 2026 for the Long Tail hackat
 
 ## Limitations
 
-- Covers trending Solana pools only (not perps, funding or TVL).
+- Covers Solana tokens that have a pool on a tracked DEX (trending pools, or any token you search). Not perps, funding or TVL.
+- Anyone can launch a token with any name, so a search can return look-alikes. The short address on each card helps you confirm you have the right one.
 - Holder data from Coingecko is in beta and may be missing for some tokens.
 - Verdicts are based on a handful of transparent rules and are not a guarantee of anything.
 
