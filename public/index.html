@@ -105,11 +105,14 @@
   details.script[open] summary::after{content:"–"}
   details.script .part{margin:0 0 12px;font-size:14px;line-height:1.5}
   details.script .part b{display:block;font-size:10.5px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-bottom:1px}
-  .actions{display:flex;gap:8px;margin-top:auto}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
   .actions button,.actions a{height:40px;font-size:13.5px;font-weight:600;padding:0 14px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
-  .actions .copy{flex:1}
-  .pulse .actions{justify-content:flex-start}
-  .pulse .actions .copy{flex:0 1 240px}
+  .actions .copy{flex:1 1 100%}
+  .actions button:not(.copy),.actions a{flex:1 1 0}
+  @media (min-width:641px){
+    .pulse .actions .copy{flex:0 1 240px}
+    .pulse .actions button:not(.copy),.pulse .actions a{flex:0 0 auto}
+  }
   .actions a{border:1px solid var(--line);text-decoration:none;color:var(--soft);background:var(--panel)}
   .actions a:hover{border-color:var(--accent)}
   .err,.empty{background:color-mix(in srgb,var(--skip) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--skip) 40%,var(--line));border-radius:14px;padding:16px;grid-column:1/-1}
@@ -154,7 +157,6 @@
     .toolbar .btns{display:grid;grid-template-columns:1fr 1.4fr}
     .status{order:2;text-align:center}
     .grid{gap:12px}
-    .pulse .actions .copy{flex:1 1 auto}
     .card{padding:15px;border-radius:16px;gap:12px}
     .facts{grid-template-columns:repeat(3,1fr);gap:6px}
     .facts div{padding:7px 8px}
@@ -343,7 +345,7 @@
       (flags.length?'<div class="chips">'+flags.map(f=>'<span class="chip '+esc(f.type)+'">'+esc(f.text)+'</span>').join('')+'</div>':'')+
       '<div class="facts">'+s.facts.map(f=>'<div><b>'+esc(f.v)+'</b><span>'+esc(f.k)+'</span></div>').join('')+'</div>'+
       scriptHtml(s)+
-      '<div class="actions"><button type="button" class="primary copy" data-act="script" data-label="📝 Copy script">📝 Copy script</button><button type="button" data-act="img">⬇ Card</button><a href="'+esc(s.link)+'" target="_blank" rel="noopener" aria-label="View on GeckoTerminal">↗</a></div>'+
+      '<div class="actions"><button type="button" class="primary copy" data-act="script" data-label="📝 Copy script">📝 Copy script</button><button type="button" data-act="img">⬇ Card</button><a href="'+esc(s.link)+'" target="_blank" rel="noopener" aria-label="View this token on GeckoTerminal">GeckoTerminal ↗</a></div>'+
     '</article>';
   }
 
