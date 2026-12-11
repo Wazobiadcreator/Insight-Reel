@@ -10,9 +10,14 @@ Most market tools show numbers. InsightReel answers three questions about each t
 
 Built for the **Analytics track** of the Long Tail hackathon (Superteam x Coingecko API, 1-15 Dec 2026).
 
-- Live app: _add your Vercel link here_
+- Live app: https://insight-reel-delta.vercel.app/
 - Demo video: _add your link here_
+## Screenshots
 
+![Market pulse overview](screenshots/1-overview.png)
+![Token card](screenshots/2-token-card.png)
+![Share card](screenshots/3-share-card.png)
+![Story mode](screenshots/4-story-mode.png)
 ## What you get
 
 - **Search any token**: type a name, a symbol or paste a Solana contract address and get the same story card for it. Links like `/?q=bonk` work too.
