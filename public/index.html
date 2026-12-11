@@ -383,14 +383,13 @@
     x.fillStyle=cv('--muted'); x.font='700 24px system-ui,sans-serif'; x.fillText('WHAT IT USUALLY SIGNALS',70,y+50);
     x.fillStyle=cv('--text'); x.font='32px system-ui,sans-serif';
     y=wrap(x,clean(s.signal.split('. Rule of thumb')[0].replace(/\.$/,'')+'.'),70,y+96,940,44,5);
-    x.fillStyle=cv('--muted'); x.font='700 24px system-ui,sans-serif'; x.fillText('WHO SHOULD CARE',70,y+40);
-    x.fillStyle=cv('--text'); x.font='32px system-ui,sans-serif';
-    y=wrap(x,s.who.split('. ')[0].replace(/\.$/,'')+'.',70,y+86,940,44,2);
-    // facts
-    const f=s.facts.slice(0,4);
-    const baseY=y+50;
-    f.forEach((it,i)=>{ const col2=i%2, row=Math.floor(i/2); const fx=70+col2*480, fy=baseY+row*56;
-      x.fillStyle=cv('--muted'); x.font='28px system-ui,sans-serif'; x.fillText(it.k,fx,fy); x.fillStyle=cv('--text'); x.font='700 28px system-ui,sans-serif'; x.fillText(it.v,fx+210,fy); });
+    // the numbers behind the story (liquidity, holders, mint/freeze authority, GT score...)
+    x.fillStyle=cv('--muted'); x.font='700 24px system-ui,sans-serif'; x.fillText('THE NUMBERS',70,y+56);
+    const f=s.facts.slice(0,8);
+    const baseY=y+110;
+    f.forEach((it,i)=>{ const col2=i%2, row=Math.floor(i/2); const fx=70+col2*480, fy=baseY+row*58;
+      x.fillStyle=cv('--muted'); x.font='28px system-ui,sans-serif'; x.fillText(it.k,fx,fy); x.fillStyle=cv('--text'); x.font='700 28px system-ui,sans-serif'; x.fillText(it.v,fx+215,fy);
+      x.strokeStyle=cv('--line'); x.lineWidth=1.5; x.setLineDash([4,6]); x.beginPath(); x.moveTo(fx,fy+16); x.lineTo(fx+430,fy+16); x.stroke(); x.setLineDash([]); });
     x.fillStyle=cv('--muted'); x.font='26px system-ui,sans-serif';
     x.fillText('Data by Coingecko API  ·  Not investment advice',70,1300);
     const a=document.createElement('a'); a.download='insightreel-'+(s.title||'story').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
