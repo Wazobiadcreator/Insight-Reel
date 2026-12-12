@@ -14,10 +14,10 @@ Built for the **Analytics track** of the Long Tail hackathon (Superteam x Coinge
 - Demo video: _add your link here_
 ## Screenshots
 
-![Market pulse overview](screenshots/1-overview.png)
-![Token card](screenshots/2-token-card.png)
-![Share card](screenshots/3-share-card.png)
-![Story mode](screenshots/4-story-mode.png)
+![Market pulse overview](screenshots/1-overview.)
+![Token card](screenshots/2-token-card.)
+![Share card](screenshots/3-share-card.)
+![Story mode](screenshots/4-story-mode.)
 ## What you get
 
 - **Search any token**: type a name, a symbol or paste a Solana contract address and get the same story card for it. Links like `/?q=bonk` work too.
