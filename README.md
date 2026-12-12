@@ -15,8 +15,11 @@ Built for the **Analytics track** of the Long Tail hackathon (Superteam x Coinge
 ## Screenshots
 
 ![Market pulse overview](Screenshot/1-overview.png.png)
+
 ![Token card](Screenshot/2-token-card.png.png)
+
 ![Share card](Screenshot/3-share-card.png.png)
+
 ![Story mode](Screenshot/4-story-mode.png.png)
 ## What you get
 
